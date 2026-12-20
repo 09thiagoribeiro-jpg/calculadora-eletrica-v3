@@ -1,6 +1,9 @@
 import os
 import math
 import json
+import base64
+from pathlib import Path
+from io import BytesIO
 import streamlit as st
 from fpdf import FPDF
 from docx import Document
@@ -9,80 +12,92 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
-from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
 
 # ==============================================================================
-# 1. CONFIGURAÇÃO DA PÁGINA E ESTILIZAÇÃO CSS MODERNA
+# 1. CONFIGURAÇÃO DA PÁGINA, LOGO TR E ESTILIZAÇÃO CSS
 # ==============================================================================
 st.set_page_config(
-    page_title="RB | Serviços Elétricos e Automação Residencial",
+    page_title="TR | Serviços Elétricos e Automação Residencial",
     page_icon="⚡",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
+def carregar_logo_tr_html() -> str:
+    for p in [Path("assets/logo_tr.jpg"), Path("logo_tr.jpg"), Path("image_fcc4cde4.jpg")]:
+        if p.exists():
+            b64 = base64.b64encode(p.read_bytes()).decode("utf-8")
+            return (
+                f'<img src="data:image/jpeg;base64,{b64}" alt="Logo TR" '
+                f'style="width:78px;height:78px;object-fit:cover;border-radius:12px;'
+                f'border:1px solid rgba(56,189,248,0.5);box-shadow:0 0 18px rgba(14,165,233,0.28);" />'
+            )
+    return (
+        '<div style="width:78px;height:78px;border-radius:12px;background:#071528;'
+        'border:1.5px solid #38bdf8;display:flex;align-items:center;justify-content:center;'
+        'color:#38bdf8;font-weight:800;font-size:26px;letter-spacing:1px;">TR</div>'
+    )
+
+LOGO_TR_HTML = carregar_logo_tr_html()
+
 def aplicar_estilo_moderno():
-    st.markdown("""
+    st.markdown(
+        """
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
-        .main { background-color: #0b0f19; }
+        .stApp, .main { background-color: #050c17; color: #e2e8f0; }
+        section[data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #071324 0%, #040a14 100%);
+            border-right: 1px solid rgba(56, 189, 248, 0.18);
+        }
         .hero-banner {
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-            padding: 24px 30px; border-radius: 16px; margin-bottom: 24px;
-            border: 1px solid #334155; border-left: 6px solid #0284c7;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+            background: linear-gradient(135deg, #071528 0%, #0d223d 55%, #071324 100%);
+            padding: 22px 28px; border-radius: 16px; margin-bottom: 22px;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            box-shadow: 0 12px 30px -8px rgba(2, 132, 199, 0.25);
             display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap;
         }
         .brand-lockup { display: flex; align-items: center; gap: 18px; }
-        .hero-title { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: 0.4px; color: #f8fafc; line-height: 1.15; }
-        .hero-title span { display: block; font-size: 13px; font-weight: 700; color: #38bdf8; letter-spacing: 1.1px; margin-top: 4px; }
+        .hero-title { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: 0.5px; color: #f8fafc; line-height: 1.2; }
+        .hero-title span {
+            display: block; font-size: 12px; font-weight: 700; color: #38bdf8;
+            letter-spacing: 1.4px; margin-top: 4px; text-transform: uppercase;
+        }
         .hero-subtitle { margin: 6px 0 0 0; color: #94a3b8; font-size: 13px; font-weight: 500; }
         .nbr-badge {
-            background-color: rgba(2, 132, 199, 0.15); color: #38bdf8; border: 1px solid #0284c7;
+            background-color: rgba(14, 165, 233, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.55);
             padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 0.8px;
         }
         .kpi-card {
-            background-color: #111827; border: 1px solid #1f2937; border-radius: 12px;
-            padding: 16px; text-align: center; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+            background: linear-gradient(180deg, #09172b 0%, #06101e 100%);
+            border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 12px;
+            padding: 16px; text-align: center; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.25);
         }
-        .kpi-label { color: #9ca3af; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-        .kpi-value { color: #f3f4f6; font-size: 22px; font-weight: 800; margin-top: 4px; }
-        .kpi-sub { color: #38bdf8; font-size: 11px; margin-top: 2px; font-weight: 500; }
+        .kpi-label { color: #7dd3fc; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; }
+        .kpi-value { color: #f8fafc; font-size: 22px; font-weight: 800; margin-top: 4px; }
+        .kpi-sub { color: #facc15; font-size: 11px; margin-top: 2px; font-weight: 600; }
         .circuit-card {
-            background-color: #111827; border: 1px solid #1f2937; border-left: 4px solid #38bdf8;
+            background-color: #081526; border: 1px solid rgba(56, 189, 248, 0.2); border-left: 4px solid #38bdf8;
             padding: 16px; border-radius: 10px; margin-bottom: 12px; transition: transform 0.15s ease;
         }
-        .circuit-card-220 { border-left: 4px solid #f59e0b; }
+        .circuit-card-220 { border-left: 4px solid #facc15; }
         .circuit-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
         .circuit-title { font-weight: 700; font-size: 15px; color: #f8fafc; }
-        .badge-127 { background-color: rgba(56, 189, 248, 0.15); color: #38bdf8; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
-        .badge-220 { background-color: rgba(245, 158, 11, 0.15); color: #fbbf24; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+        .badge-127 { background-color: rgba(56, 189, 248, 0.16); color: #38bdf8; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+        .badge-220 { background-color: rgba(250, 204, 21, 0.16); color: #facc15; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+        .badge-dr { background-color: rgba(16, 185, 129, 0.16); color: #34d399; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
         .login-box {
             max-width: 420px; margin: 60px auto 20px auto;
-            background: linear-gradient(145deg, #0f172a, #1e293b);
-            padding: 35px; border-radius: 16px; border: 1px solid #334155;
-            text-align: center; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            background: linear-gradient(145deg, #071528, #0b1f38);
+            padding: 35px; border-radius: 16px; border: 1px solid rgba(56, 189, 248, 0.35);
+            text-align: center; box-shadow: 0 20px 35px -10px rgba(2, 132, 199, 0.3);
         }
         </style>
-    """, unsafe_allow_html=True)
-
-LOGO_RB_SVG = """
-<svg width="92" height="58" viewBox="0 0 184 116" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo RB">
-  <rect x="2" y="2" width="180" height="112" rx="16" fill="#0b1324" stroke="#38bdf8" stroke-width="2.5"/>
-  <!-- R em formato de disjuntor + borne -->
-  <path d="M22 92V24H58C71 24 79 32 79 44C79 55 72 62 61 64L82 92" stroke="#f8fafc" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="22" cy="24" r="5" fill="#38bdf8"/>
-  <circle cx="22" cy="92" r="5" fill="#38bdf8"/>
-  <line x1="48" y1="64" x2="66" y2="50" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
-  <!-- B em formato de barramento / chave dupla -->
-  <path d="M104 92V24H142C154 24 162 31 162 41C162 49 157 54 150 56C159 58 165 65 165 74C165 85 156 92 143 92H104Z" stroke="#38bdf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="104" y1="57" x2="148" y2="57" stroke="#34d399" stroke-width="4"/>
-  <circle cx="151" cy="41" r="3.5" fill="#f59e0b"/>
-  <circle cx="153" cy="74" r="3.5" fill="#f59e0b"/>
-</svg>
-"""
+        """,
+        unsafe_allow_html=True,
+    )
 
 aplicar_estilo_moderno()
 
@@ -93,14 +108,15 @@ if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
 
 if not st.session_state.autenticado:
-    st.markdown(f"""
-        <div class="login-box">
-            <div style="display:flex; justify-content:center; margin-bottom:12px;">{LOGO_RB_SVG}</div>
-            <h2 style="color: #ffffff; margin: 0; font-weight: 800; font-size: 20px;">RIBEIRO</h2>
-            <div style="color: #38bdf8; font-weight: 700; font-size: 11px; letter-spacing: 1px; margin-top: 4px;">SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL</div>
-            <p style="color: #94a3b8; font-size: 13px; margin-top: 10px;">Dimensionamento e Laudos Técnicos • ABNT NBR 5410</p>
-        </div>
-    """, unsafe_allow_html=True)
+    login_html = (
+        f'<div class="login-box">'
+        f'<div style="display:flex;justify-content:center;margin-bottom:14px;">{LOGO_TR_HTML}</div>'
+        f'<h2 style="color:#ffffff;margin:0;font-weight:800;font-size:21px;">TR</h2>'
+        f'<div style="color:#38bdf8;font-weight:700;font-size:11px;letter-spacing:1.1px;margin-top:4px;">SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL</div>'
+        f'<p style="color:#94a3b8;font-size:13px;margin-top:10px;">Dimensionamento e Laudos Técnicos • ABNT NBR 5410</p>'
+        f'</div>'
+    )
+    st.markdown(login_html, unsafe_allow_html=True)
     col_l1, col_l2, col_l3 = st.columns([1, 1.2, 1])
     with col_l2:
         senha = st.text_input("Chave de Acesso do Projetista:", type="password", placeholder="Digite sua senha...")
@@ -158,7 +174,6 @@ def desenhar_terra_pdf(pdf, x, y):
     pdf.line(x - 1.5, y + 8, x + 1.5, y + 8)
 
 def desenhar_marcas_condutores_circuito(pdf, xc, circ):
-    """Desenha marcas normativas fiéis ao circuito real (F, N e PE)."""
     pdf.set_draw_color(15, 23, 42)
     pdf.set_line_width(0.45)
     y_base = 119
@@ -166,18 +181,15 @@ def desenhar_marcas_condutores_circuito(pdf, xc, circ):
     tem_neutro = (circ['tensao'] == 127)
     tem_terra = True
 
-    # Marcas de fase (traços horizontais)
     for f in range(fases):
         yf = y_base + f * 2.6
         pdf.line(xc - 2.6, yf, xc + 2.6, yf)
 
-    # Marca de neutro (traço com retorno vertical curto)
     if tem_neutro:
         yn = y_base + fases * 2.6 + 1.2
         pdf.line(xc - 2.6, yn, xc + 2.6, yn)
         pdf.line(xc + 2.6, yn, xc + 2.6, yn + 2.2)
 
-    # Marca de terra/PE (ramo lateral + barra)
     if tem_terra:
         yt = 131.5
         pdf.line(xc, yt, xc + 3.2, yt)
@@ -187,14 +199,13 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
     pdf = FPDF()
     pdf.set_auto_page_break(auto=True, margin=15)
 
-    # --- PÁGINA 1: LAUDO TÉCNICO ---
     pdf.add_page()
-    pdf.set_fill_color(15, 23, 42)
+    pdf.set_fill_color(7, 21, 40)
     pdf.rect(10, 10, 190, 24, 'F')
     pdf.set_text_color(255, 255, 255)
     pdf.set_font("Helvetica", "B", 12.5)
     pdf.set_xy(10, 13)
-    pdf.cell(190, 7, "RB - SERVICOS ELETRICOS E AUTOMACAO RESIDENCIAL", ln=True, align="C")
+    pdf.cell(190, 7, "TR - SERVICOS ELETRICOS E AUTOMACAO RESIDENCIAL", ln=True, align="C")
     pdf.set_font("Helvetica", "", 8.5)
     pdf.set_text_color(148, 163, 184)
     pdf.cell(190, 5, "Memorial Tecnico e Dimensionamento - ABNT NBR 5410", ln=True, align="C")
@@ -230,7 +241,7 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
     pdf.set_text_color(2, 132, 199)
     pdf.cell(190, 7, "2. QUADRO DE CARGAS E CIRCUITOS (ABNT NBR 5410)", ln=True)
 
-    pdf.set_fill_color(15, 23, 42)
+    pdf.set_fill_color(7, 21, 40)
     pdf.set_text_color(255, 255, 255)
     pdf.set_font("Helvetica", "B", 7.5)
     headers = [("Circ.", 12), ("Descricao do Circuito", 64), ("Tensao", 16), ("Pot (VA)", 18), ("Ib (A)", 15), ("Cabo", 17), ("Disjuntor", 24), ("dV (%)", 12), ("DR", 12)]
@@ -257,7 +268,6 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
         pdf.cell(12, 6, dr_str, border=1, align="C", fill=fill)
         pdf.ln()
 
-    # --- PÁGINA 2: DIAGRAMA UNIFILAR (BASEADO NO EXEMPLO, FIEL AO PROJETO) ---
     pdf.add_page(orientation="L")
     pdf.set_draw_color(15, 23, 42)
     pdf.set_line_width(0.6)
@@ -397,7 +407,6 @@ def _carregar_fonte(tamanho, bold=False):
     return ImageFont.load_default()
 
 def gerar_jpg_quadro_ilustrado(cliente, responsavel, circuitos, padrao, protecao):
-    """Quadro elétrico ilustrado em JPG com visual próximo ao exemplo da esquerda e dados do projeto."""
     W, H = 1600, 1080
     img = Image.new("RGB", (W, H), "#f3f4f6")
     draw = ImageDraw.Draw(img)
@@ -408,52 +417,43 @@ def gerar_jpg_quadro_ilustrado(cliente, responsavel, circuitos, padrao, protecao
     f_sm = _carregar_fonte(13, bold=False)
     f_sm_b = _carregar_fonte(13, bold=True)
 
-    # Cabeçalho superior
-    draw.rectangle([0, 0, W, 76], fill="#0f172a")
-    draw.text((28, 14), "DIAGRAMA DETALHADO — RB SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL", fill="#ffffff", font=f_title)
-    draw.text((28, 46), f"Cliente: {cliente or 'Não informado'}  |  Padrão: {padrao['tipo']} ({padrao['disjuntor']}A)  |  Resp.: {responsavel or 'Não informado'}", fill="#94a3b8", font=f_sub)
+    draw.rectangle([0, 0, W, 76], fill="#071528")
+    draw.text((28, 14), "TR — SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL (QGD)", fill="#ffffff", font=f_title)
+    draw.text((28, 46), f"Cliente: {cliente or 'Não informado'}  |  Padrão: {padrao['tipo']} ({padrao['disjuntor']}A)  |  Resp.: {responsavel or 'Não informado'}", fill="#38bdf8", font=f_sub)
 
-    # Entrada superior (Fases marrom/laranja, Neutro azul, Terra verde)
     draw.rectangle([330, 76, 405, 165], fill="#c2410c", outline="#7c2d12", width=3)
     draw.text((312, 112), "ENTRADA", fill="#0f172a", font=f_sm_b)
     for idx, cor in enumerate(["#9a3412", "#ea580c", "#0284c7", "#16a34a"]):
         x_f = 344 + idx * 16
         draw.line([(x_f, 76), (x_f, 235)], fill=cor, width=6)
 
-    # Caixa externa do QGD
     draw.rounded_rectangle([190, 165, 860, 985], radius=22, fill="#dbe2ea", outline="#334155", width=5)
     draw.rounded_rectangle([212, 187, 838, 963], radius=14, fill="#e2e8f0", outline="#64748b", width=2)
 
-    # Trilho DIN 1: Geral + IDR
     draw.rectangle([240, 235, 810, 395], fill="#cbd5e1", outline="#475569", width=2)
     draw.text((246, 206), f"CHAVE GERAL {padrao['disjuntor']}A ({padrao['polos_short']})", fill="#0f172a", font=f_sec)
     draw.text((535, 206), f"IDR {protecao['idr_amperagem']}A / 30mA", fill="#0f172a", font=f_sec)
 
-    # Disjuntor Geral (vermelho)
     draw.rectangle([265, 255, 455, 375], fill="#f8fafc", outline="#0f172a", width=3)
     draw.rectangle([305, 295, 415, 335], fill="#dc2626", outline="#7f1d1d", width=2)
     draw.text((318, 306), "GERAL", fill="#ffffff", font=f_sm_b)
 
-    # IDR (amarelo/preto)
     draw.rectangle([525, 255, 785, 375], fill="#f8fafc", outline="#0f172a", width=3)
     draw.rectangle([565, 282, 635, 315], fill="#facc15", outline="#854d0e", width=2)
     draw.rectangle([665, 282, 745, 345], fill="#1e293b")
     draw.text((572, 332), "DR 30mA", fill="#0f172a", font=f_sm_b)
 
-    # Barramento de Fase (cobre)
     draw.rectangle([240, 445, 810, 482], fill="#d97706", outline="#78350f", width=3)
     draw.text((26, 454), "BARRA FASE", fill="#78350f", font=f_sec)
 
-    # Trilho DIN 2: MCBs
     draw.rectangle([240, 540, 810, 710], fill="#cbd5e1", outline="#475569", width=2)
     mostrados = circuitos[:9]
     n = max(len(mostrados), 1)
-    larg_total = 540
-    larg_mcb = larg_total // n
+    larg_mcb = 540 // n
     for i, c in enumerate(mostrados):
         x0 = 255 + i * larg_mcb
         x1 = x0 + larg_mcb - 8
-        cor_topo = "#f59e0b" if c['tensao'] == 220 else "#0284c7"
+        cor_topo = "#facc15" if c['tensao'] == 220 else "#0284c7"
         draw.line([(x0 + (x1 - x0)//2, 482), (x0 + (x1 - x0)//2, 555)], fill=cor_topo, width=4)
         draw.rectangle([x0, 555, x1, 695], fill="#ffffff", outline="#0f172a", width=2)
         draw.rectangle([x0, 555, x1, 578], fill=cor_topo)
@@ -461,22 +461,19 @@ def gerar_jpg_quadro_ilustrado(cliente, responsavel, circuitos, padrao, protecao
         draw.text((x0 + 6, 584), f"C{c['numero']}", fill="#0f172a", font=f_sm_b)
         draw.text((x0 + 6, 662), f"{c['disjuntor']}A", fill="#0f172a", font=f_sm_b)
 
-    # Barras inferiores: Neutro e Terra
     draw.rectangle([245, 845, 510, 892], fill="#0ea5e9", outline="#0369a1", width=3)
     draw.text((305, 902), "BARRA DE NEUTRO (AZUL)", fill="#0369a1", font=f_sm_b)
     draw.rectangle([545, 845, 805, 892], fill="#22c55e", outline="#15803d", width=3)
     draw.text((595, 902), "BARRA DE TERRA (PE)", fill="#15803d", font=f_sm_b)
 
-    # Fiação interna esquemática
     draw.line([(360, 375), (360, 445)], fill="#c2410c", width=5)
     draw.line([(310, 695), (310, 845)], fill="#0284c7", width=4)
     draw.line([(680, 695), (680, 845)], fill="#16a34a", width=4)
 
-    # Coluna direita: Cargas agrupadas
     draw.text((925, 178), "CARGAS E CIRCUITOS AGRUPADOS (CONFORME PROJETO)", fill="#0f172a", font=f_sec)
     for i, c in enumerate(circuitos[:8]):
         y_box = 225 + i * 92
-        cor_f = "#ea580c" if c['tensao'] == 220 else "#0284c7"
+        cor_f = "#eab308" if c['tensao'] == 220 else "#0284c7"
         draw.line([(860, y_box + 26), (925, y_box + 26)], fill=cor_f, width=5)
         if c['tensao'] == 127:
             draw.line([(860, y_box + 38), (925, y_box + 38)], fill="#0284c7", width=4)
@@ -494,7 +491,6 @@ def gerar_jpg_quadro_ilustrado(cliente, responsavel, circuitos, padrao, protecao
     img.save(out, format="JPEG", quality=93)
     return out.getvalue()
 
-# --- FUNÇÕES DE ESTILIZAÇÃO AVANÇADA PARA O WORD (.DOCX) ---
 def set_cell_background(cell, fill_hex):
     tcPr = cell._tc.get_or_add_tcPr()
     shd = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{fill_hex}"/>')
@@ -524,11 +520,11 @@ def gerar_word_profissional(cliente, obra, responsavel, registro, concessionaria
     tbl_header.alignment = WD_TABLE_ALIGNMENT.CENTER
     cell_h = tbl_header.cell(0, 0)
     cell_h.width = Inches(7.1)
-    set_cell_background(cell_h, "0F172A")
+    set_cell_background(cell_h, "071528")
     set_cell_margins(cell_h, top=180, bottom=180, left=200, right=200)
     p_h1 = cell_h.paragraphs[0]
     p_h1.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r_h1 = p_h1.add_run("RB — SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL\n")
+    r_h1 = p_h1.add_run("TR — SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL\n")
     r_h1.bold = True; r_h1.font.size = Pt(14); r_h1.font.color.rgb = RGBColor(255, 255, 255)
     r_h2 = p_h1.add_run("Memorial Descritivo e Lista de Materiais • ABNT NBR 5410")
     r_h2.font.size = Pt(10); r_h2.font.color.rgb = RGBColor(56, 189, 248)
@@ -568,7 +564,7 @@ def gerar_word_profissional(cliente, obra, responsavel, registro, concessionaria
     headers_w = ["Circ.", "Descrição / Ambiente", "Tensão", "Potência", "Condutor", "Disjuntor DIN", "Proteção DR"]
     for i, title in enumerate(headers_w):
         cell = tbl_circ.rows[0].cells[i]; cell.width = col_widths[i]
-        set_cell_background(cell, "0F172A"); set_cell_margins(cell, 90, 90, 80, 80)
+        set_cell_background(cell, "071528"); set_cell_margins(cell, 90, 90, 80, 80)
         p = cell.paragraphs[0]; p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         r = p.add_run(title); r.bold = True; r.font.size = Pt(9); r.font.color.rgb = RGBColor(255, 255, 255)
 
@@ -639,7 +635,7 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("### 💾 Backup do Projeto (.JSON)")
     json_string = json.dumps(st.session_state.comodos, indent=4)
-    st.download_button("📤 Exportar Arquivo de Projeto", data=json_string, file_name="projeto_rb_eletrica.json", mime="application/json", use_container_width=True)
+    st.download_button("📤 Exportar Arquivo de Projeto", data=json_string, file_name="projeto_tr_eletrica.json", mime="application/json", use_container_width=True)
     arquivo_importado = st.file_uploader("📥 Carregar Projeto Salvo", type=["json"])
     if arquivo_importado is not None:
         try:
@@ -662,25 +658,21 @@ with st.sidebar:
 # ==============================================================================
 # 6. CABEÇALHO PRINCIPAL E DADOS DO PROJETO
 # ==============================================================================
-st.markdown(f"""
-    <div class="hero-banner">
-        <div class="brand-lockup">
-            {LOGO_RB_SVG}
-            <div>
-                <h1 class="hero-title">RIBEIRO<span>SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL</span></h1>
-                <p class="hero-subtitle">Dimensionamento Executivo, Memorial Descritivo e Diagrama Unifilar Automatizado</p>
-            </div>
-        </div>
-        <div class="nbr-badge">✔ 100% CONFORME ABNT NBR 5410</div>
-    </div>
-""", unsafe_allow_html=True)
+hero_html = (
+    f'<div class="hero-banner">'
+    f'<div class="brand-lockup">{LOGO_TR_HTML}'
+    f'<div><h1 class="hero-title">TR<span>Serviços Elétricos e Automação Residencial</span></h1>'
+    f'<p class="hero-subtitle">Dimensionamento Executivo, Memorial Descritivo e Diagrama Unifilar Automatizado</p></div>'
+    f'</div><div class="nbr-badge">✔ 100% CONFORME ABNT NBR 5410</div></div>'
+)
+st.markdown(hero_html, unsafe_allow_html=True)
 
 with st.expander("📋 DADOS DO CLIENTE, RESPONSÁVEL TÉCNICO E PADRÃO DE ENTRADA", expanded=True):
     c_cli1, c_cli2 = st.columns(2)
     nome_cliente = c_cli1.text_input("Nome do Cliente / Proprietário", placeholder="Ex: João Silva")
     endereco_obra = c_cli2.text_input("Endereço Completo da Obra", placeholder="Ex: Av. Atlântica, 1050 - Conceição da Barra/ES")
     c_prof1, c_prof2, c_prof3 = st.columns([1.2, 0.8, 1.2])
-    nome_responsavel = c_prof1.text_input("Responsável Técnico", placeholder="Ex: Thiago Henrique")
+    nome_responsavel = c_prof1.text_input("Responsável Técnico", placeholder="Ex: Thiago Ribeiro")
     registro_tecnico = c_prof2.text_input("Registro (CREA / CFT)", placeholder="Ex: 506325")
     estado_origem = c_prof3.selectbox("Concessionária Local:", [
         "Espírito Santo (ES) - EDP ES", "São Paulo (SP) - ENEL SP", "São Paulo (SP) - CPFL Paulista",
