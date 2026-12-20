@@ -1,3 +1,4 @@
+import os
 import math
 import json
 import streamlit as st
@@ -15,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 # 1. CONFIGURAÇÃO DA PÁGINA E ESTILIZAÇÃO CSS MODERNA
 # ==============================================================================
 st.set_page_config(
-    page_title="Ribeiro Elétrica Pro | Engenharia NBR 5410",
+    page_title="RB | Serviços Elétricos e Automação Residencial",
     page_icon="⚡",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -29,14 +30,15 @@ def aplicar_estilo_moderno():
         .main { background-color: #0b0f19; }
         .hero-banner {
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-            padding: 28px 32px; border-radius: 16px; margin-bottom: 24px;
+            padding: 24px 30px; border-radius: 16px; margin-bottom: 24px;
             border: 1px solid #334155; border-left: 6px solid #0284c7;
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
-            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+            display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap;
         }
-        .hero-title { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: 0.5px; color: #f8fafc; }
-        .hero-title span { color: #38bdf8; }
-        .hero-subtitle { margin: 6px 0 0 0; color: #94a3b8; font-size: 14px; font-weight: 500; }
+        .brand-lockup { display: flex; align-items: center; gap: 18px; }
+        .hero-title { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: 0.4px; color: #f8fafc; line-height: 1.15; }
+        .hero-title span { display: block; font-size: 13px; font-weight: 700; color: #38bdf8; letter-spacing: 1.1px; margin-top: 4px; }
+        .hero-subtitle { margin: 6px 0 0 0; color: #94a3b8; font-size: 13px; font-weight: 500; }
         .nbr-badge {
             background-color: rgba(2, 132, 199, 0.15); color: #38bdf8; border: 1px solid #0284c7;
             padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 0.8px;
@@ -57,7 +59,6 @@ def aplicar_estilo_moderno():
         .circuit-title { font-weight: 700; font-size: 15px; color: #f8fafc; }
         .badge-127 { background-color: rgba(56, 189, 248, 0.15); color: #38bdf8; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
         .badge-220 { background-color: rgba(245, 158, 11, 0.15); color: #fbbf24; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
-        .badge-dr { background-color: rgba(16, 185, 129, 0.15); color: #34d399; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
         .login-box {
             max-width: 420px; margin: 60px auto 20px auto;
             background: linear-gradient(145deg, #0f172a, #1e293b);
@@ -66,6 +67,22 @@ def aplicar_estilo_moderno():
         }
         </style>
     """, unsafe_allow_html=True)
+
+LOGO_RB_SVG = """
+<svg width="92" height="58" viewBox="0 0 184 116" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo RB">
+  <rect x="2" y="2" width="180" height="112" rx="16" fill="#0b1324" stroke="#38bdf8" stroke-width="2.5"/>
+  <!-- R em formato de disjuntor + borne -->
+  <path d="M22 92V24H58C71 24 79 32 79 44C79 55 72 62 61 64L82 92" stroke="#f8fafc" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="22" cy="24" r="5" fill="#38bdf8"/>
+  <circle cx="22" cy="92" r="5" fill="#38bdf8"/>
+  <line x1="48" y1="64" x2="66" y2="50" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+  <!-- B em formato de barramento / chave dupla -->
+  <path d="M104 92V24H142C154 24 162 31 162 41C162 49 157 54 150 56C159 58 165 65 165 74C165 85 156 92 143 92H104Z" stroke="#38bdf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="104" y1="57" x2="148" y2="57" stroke="#34d399" stroke-width="4"/>
+  <circle cx="151" cy="41" r="3.5" fill="#f59e0b"/>
+  <circle cx="153" cy="74" r="3.5" fill="#f59e0b"/>
+</svg>
+"""
 
 aplicar_estilo_moderno()
 
@@ -76,11 +93,12 @@ if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
 
 if not st.session_state.autenticado:
-    st.markdown("""
+    st.markdown(f"""
         <div class="login-box">
-            <div style="font-size: 46px; margin-bottom: 10px;">⚡</div>
-            <h2 style="color: #ffffff; margin: 0; font-weight: 800;">RIBEIRO ELÉTRICA <span style="color: #38bdf8;">PRO</span></h2>
-            <p style="color: #94a3b8; font-size: 13px; margin-top: 6px;">Plataforma de Dimensionamento e Laudos Técnicos<br>Conformidade ABNT NBR 5410</p>
+            <div style="display:flex; justify-content:center; margin-bottom:12px;">{LOGO_RB_SVG}</div>
+            <h2 style="color: #ffffff; margin: 0; font-weight: 800; font-size: 20px;">RIBEIRO</h2>
+            <div style="color: #38bdf8; font-weight: 700; font-size: 11px; letter-spacing: 1px; margin-top: 4px;">SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL</div>
+            <p style="color: #94a3b8; font-size: 13px; margin-top: 10px;">Dimensionamento e Laudos Técnicos • ABNT NBR 5410</p>
         </div>
     """, unsafe_allow_html=True)
     col_l1, col_l2, col_l3 = st.columns([1, 1.2, 1])
@@ -105,7 +123,7 @@ if "comodos_contagem" not in st.session_state:
     st.session_state.comodos_contagem = {}
 
 # ==============================================================================
-# 4. FUNÇÕES AUXILIARES DE GERAÇÃO DE DOCUMENTOS (PDF + UNIFILAR, JPG & WORD)
+# 4. FUNÇÕES AUXILIARES (PDF + UNIFILAR FIEL AO PROJETO, JPG & WORD)
 # ==============================================================================
 def limpar_texto_pdf(texto):
     substituicoes = {
@@ -139,21 +157,47 @@ def desenhar_terra_pdf(pdf, x, y):
     pdf.line(x - 3.0, y + 6, x + 3.0, y + 6)
     pdf.line(x - 1.5, y + 8, x + 1.5, y + 8)
 
+def desenhar_marcas_condutores_circuito(pdf, xc, circ):
+    """Desenha marcas normativas fiéis ao circuito real (F, N e PE)."""
+    pdf.set_draw_color(15, 23, 42)
+    pdf.set_line_width(0.45)
+    y_base = 119
+    fases = 2 if (circ['polos'] == 2 or circ['tensao'] == 220) else 1
+    tem_neutro = (circ['tensao'] == 127)
+    tem_terra = True
+
+    # Marcas de fase (traços horizontais)
+    for f in range(fases):
+        yf = y_base + f * 2.6
+        pdf.line(xc - 2.6, yf, xc + 2.6, yf)
+
+    # Marca de neutro (traço com retorno vertical curto)
+    if tem_neutro:
+        yn = y_base + fases * 2.6 + 1.2
+        pdf.line(xc - 2.6, yn, xc + 2.6, yn)
+        pdf.line(xc + 2.6, yn, xc + 2.6, yn + 2.2)
+
+    # Marca de terra/PE (ramo lateral + barra)
+    if tem_terra:
+        yt = 131.5
+        pdf.line(xc, yt, xc + 3.2, yt)
+        pdf.line(xc + 3.2, yt, xc + 3.2, yt + 2.6)
+
 def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, circuitos, padrao, inc_padrao, protecao):
     pdf = FPDF()
     pdf.set_auto_page_break(auto=True, margin=15)
 
-    # --- PÁGINA 1: LAUDO TÉCNICO E MEMÓRIA DE CÁLCULO ---
+    # --- PÁGINA 1: LAUDO TÉCNICO ---
     pdf.add_page()
     pdf.set_fill_color(15, 23, 42)
     pdf.rect(10, 10, 190, 24, 'F')
     pdf.set_text_color(255, 255, 255)
-    pdf.set_font("Helvetica", "B", 13)
+    pdf.set_font("Helvetica", "B", 12.5)
     pdf.set_xy(10, 13)
-    pdf.cell(190, 7, "MEMORIAL TECNICO E DIAGRAMA UNIFILAR ELETRICO", ln=True, align="C")
+    pdf.cell(190, 7, "RB - SERVICOS ELETRICOS E AUTOMACAO RESIDENCIAL", ln=True, align="C")
     pdf.set_font("Helvetica", "", 8.5)
     pdf.set_text_color(148, 163, 184)
-    pdf.cell(190, 5, "Dimensionamento em conformidade com a ABNT NBR 5410 e Normas da Concessionaria Local", ln=True, align="C")
+    pdf.cell(190, 5, "Memorial Tecnico e Dimensionamento - ABNT NBR 5410", ln=True, align="C")
 
     pdf.set_text_color(15, 23, 42)
     pdf.set_xy(10, 38)
@@ -166,9 +210,9 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
     pdf.set_x(13)
     pdf.cell(184, 5, limpar_texto_pdf(f"Endereco da Obra: {obra if obra else 'Nao informado'}"), ln=True)
     pdf.set_x(13)
-    pdf.cell(184, 5, limpar_texto_pdf(f"Responsavel Tecnico: {responsavel if responsavel else 'Nao informado'} | Registro Profissional: {registro if registro else 'Nao informado'}"), ln=True)
+    pdf.cell(184, 5, limpar_texto_pdf(f"Responsavel Tecnico: {responsavel if responsavel else 'Nao informado'} | Registro: {registro if registro else 'Nao informado'}"), ln=True)
     pdf.set_x(13)
-    pdf.cell(184, 5, limpar_texto_pdf(f"Concessionaria / Norma Regional: {concessionaria}"), ln=True)
+    pdf.cell(184, 5, limpar_texto_pdf(f"Concessionaria: {concessionaria}"), ln=True)
     pdf.ln(5)
 
     if inc_padrao:
@@ -177,14 +221,14 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
         pdf.cell(190, 7, "1. PADRAO DE ENTRADA E PROTECAO GERAL DO QGD", ln=True)
         pdf.set_text_color(30, 41, 59)
         pdf.set_font("Helvetica", "", 9)
-        pdf.cell(190, 5, limpar_texto_pdf(f"- Fornecimento: {padrao['tipo']} | Demanda Diversificada: {padrao['demanda_kva']:.2f} kVA | Motivo: {padrao['motivo']}"), ln=True)
-        pdf.cell(190, 5, limpar_texto_pdf(f"- Disjuntor Geral de Entrada: {padrao['disjuntor']} A ({padrao['polos_geral']}) | Ramal de Entrada: Cabo Cobre {padrao['cabo']} mm2"), ln=True)
-        pdf.cell(190, 5, limpar_texto_pdf(f"- Protecao Contra Surtos e Choques: {protecao['qtd_dps']}x DPS Classe II (45kA / 275V) + 1x IDR Geral {protecao['idr_polos']} {protecao['idr_amperagem']}A (30mA)"), ln=True)
+        pdf.cell(190, 5, limpar_texto_pdf(f"- Fornecimento: {padrao['tipo']} | Demanda: {padrao['demanda_kva']:.2f} kVA | Motivo: {padrao['motivo']}"), ln=True)
+        pdf.cell(190, 5, limpar_texto_pdf(f"- Geral: {padrao['disjuntor']} A ({padrao['polos_geral']}) | Ramal: Cobre {padrao['cabo']} mm2"), ln=True)
+        pdf.cell(190, 5, limpar_texto_pdf(f"- DPS: {protecao['qtd_dps']}x Classe II (45kA/275V) + IDR: {protecao['idr_polos']} {protecao['idr_amperagem']}A (30mA)"), ln=True)
         pdf.ln(4)
 
     pdf.set_font("Helvetica", "B", 10.5)
     pdf.set_text_color(2, 132, 199)
-    pdf.cell(190, 7, "2. QUADRO DE CARGAS E DIMENSIONAMENTO DOS CIRCUITOS (ABNT NBR 5410)", ln=True)
+    pdf.cell(190, 7, "2. QUADRO DE CARGAS E CIRCUITOS (ABNT NBR 5410)", ln=True)
 
     pdf.set_fill_color(15, 23, 42)
     pdf.set_text_color(255, 255, 255)
@@ -213,7 +257,7 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
         pdf.cell(12, 6, dr_str, border=1, align="C", fill=fill)
         pdf.ln()
 
-    # --- PÁGINA 2: DIAGRAMA UNIFILAR (ESTILO IMAGEM DA DIREITA) ---
+    # --- PÁGINA 2: DIAGRAMA UNIFILAR (BASEADO NO EXEMPLO, FIEL AO PROJETO) ---
     pdf.add_page(orientation="L")
     pdf.set_draw_color(15, 23, 42)
     pdf.set_line_width(0.6)
@@ -224,12 +268,12 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
     pdf.set_xy(14, 11)
     pdf.cell(240, 6, limpar_texto_pdf(f"DIAGRAMA UNIFILAR - QGD RESIDENCIAL ({padrao['tipo'].upper()})"))
 
-    cx = 58
+    cx = 56
     pdf.set_line_width(0.55)
     pdf.line(cx, 17, cx, 24)
     pdf.set_font("Helvetica", "", 8.5)
     pdf.set_xy(cx + 8, 20)
-    pdf.cell(55, 4, "Rede 127/220 V" if padrao['tipo'] != "Monofásico" else "Rede 127 V")
+    pdf.cell(65, 4, "Rede 127/220 V" if padrao['tipo'] != "Monofásico" else "Rede 127 V")
 
     r_med = 5.0
     pdf.ellipse(cx - r_med, 24, r_med * 2, r_med * 2)
@@ -260,7 +304,7 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
     desenhar_terra_pdf(pdf, cx + 52, 78)
     pdf.set_font("Helvetica", "B", 8)
     pdf.set_xy(cx + 58, 70.5)
-    pdf.cell(55, 4, f"DPS classe II ({protecao['qtd_dps']}x)")
+    pdf.cell(65, 4, f"DPS classe II ({protecao['qtd_dps']}x)")
 
     desenhar_simbolo_disjuntor(pdf, cx, 71.5, polos=2 if padrao['tipo'] != "Monofásico" else 1)
     pdf.set_font("Helvetica", "B", 8.5)
@@ -268,21 +312,22 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
     pdf.cell(75, 4.5, limpar_texto_pdf(f"DR {protecao['idr_amperagem']} A 30 mA"))
     pdf.line(cx, 77, cx, 90)
 
-    mostrados = circuitos[:10]
+    mostrados = circuitos[:9]
     colunas_diag = list(mostrados) + [{
         "numero": len(circuitos) + 1, "nome": "Reserva",
         "disjuntor": 20, "polos": 2 if padrao['tipo'] != "Monofásico" else 1,
         "polos_short": "2P" if padrao['tipo'] != "Monofásico" else "1P",
+        "tensao": 220 if padrao['tipo'] != "Monofásico" else 127,
         "bitola": None, "tipo": "RES"
     }]
     n_cols = len(colunas_diag)
-    x_min, x_max, y_bar = 18, 278, 90
+    x_min, x_max, y_bar = 16, 280, 90
     pdf.set_line_width(1.1)
     pdf.line(x_min, y_bar, x_max, y_bar)
-    esp = (x_max - x_min - 18) / max(n_cols - 1, 1)
+    esp = (x_max - x_min - 20) / max(n_cols - 1, 1)
 
     for i, c in enumerate(colunas_diag):
-        xc = x_min + 9 + i * esp
+        xc = x_min + 10 + i * esp
         pdf.set_draw_color(15, 23, 42)
         pdf.set_line_width(0.5)
         pdf.line(xc, y_bar, xc, 102)
@@ -290,37 +335,38 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
         pdf.line(xc, 113, xc, 136)
 
         if c['tipo'] != "RES":
-            pdf.line(xc - 2.5, 120, xc + 2.5, 120)
-            pdf.line(xc - 2.5, 123, xc + 2.5, 123)
-            pdf.line(xc, 127, xc + 2.8, 127)
-            pdf.line(xc + 2.8, 127, xc + 2.8, 129.5)
+            desenhar_marcas_condutores_circuito(pdf, xc, c)
 
-        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_font("Helvetica", "B", 8)
         pdf.set_text_color(185, 28, 28) if c['tipo'] != "RES" else pdf.set_text_color(100, 116, 139)
         pdf.set_xy(xc - 13, 138)
-        pdf.cell(26, 4.2, f"C{c['numero']}", align="C")
+        pdf.cell(26, 4, f"C{c['numero']}", align="C")
 
         pdf.set_text_color(15, 23, 42)
-        pdf.set_font("Helvetica", "", 7)
+        pdf.set_font("Helvetica", "", 6.4)
         nome_c = limpar_texto_pdf(c['nome'])
-        if len(nome_c) > 24:
-            nome_c = nome_c[:22] + ".."
-        pdf.set_xy(xc - 14.5, 143)
-        pdf.multi_cell(29, 3.3, nome_c, align="C")
+        if len(nome_c) > 22:
+            nome_c = nome_c[:20] + ".."
+        pdf.set_xy(xc - 13.5, 142.5)
+        pdf.multi_cell(27, 3.2, nome_c, align="C")
 
-        pdf.set_font("Helvetica", "", 7.5)
-        pdf.set_xy(xc - 13, 153)
-        pdf.cell(26, 4, f"{c['polos_short']} {c['disjuntor']} A", align="C")
+        pdf.set_font("Helvetica", "", 7)
+        pdf.set_xy(xc - 13, 153.5)
+        pdf.cell(26, 3.8, f"{c['polos_short']} {c['disjuntor']}A {c['tensao']}V" if c['tipo'] != "RES" else f"{c['polos_short']} {c['disjuntor']}A", align="C")
         pdf.set_xy(xc - 13, 157.5)
-        pdf.cell(26, 4, f"{c['bitola']} mm2" if c['bitola'] else "-", align="C")
+        pdf.cell(26, 3.8, f"{c['bitola']} mm2" if c['bitola'] else "-", align="C")
 
     pdf.set_draw_color(15, 23, 42)
     pdf.set_line_width(1.1)
-    pdf.line(18, 169, 265, 169)
+    pdf.line(16, 169, 267, 169)
     pdf.set_font("Helvetica", "B", 9)
-    pdf.set_xy(267, 167)
+    pdf.set_xy(269, 167)
     pdf.cell(15, 4, "PE")
-    desenhar_terra_pdf(pdf, 34, 169)
+    desenhar_terra_pdf(pdf, 32, 169)
+
+    pdf.set_font("Helvetica", "", 7.2)
+    pdf.set_xy(16, 181)
+    pdf.cell(160, 4, "Legenda de condutores: 127V 1P = F+N+PE | 220V 2P = 2F+PE (Neutro apenas onde exigido).")
 
     pdf.set_fill_color(241, 245, 249)
     pdf.rect(185, 176, 98, 23, 'DF')
@@ -337,78 +383,115 @@ def gerar_pdf_completo(cliente, obra, responsavel, registro, concessionaria, cir
 
     return bytes(pdf.output())
 
+def _carregar_fonte(tamanho, bold=False):
+    candidatos = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
+    ]
+    for path in candidatos:
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, tamanho)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
 def gerar_jpg_quadro_ilustrado(cliente, responsavel, circuitos, padrao, protecao):
-    """Gera imagem JPG do quadro elétrico ilustrado (estilo imagem da esquerda) sem depender de matplotlib."""
-    W, H = 1400, 960
-    img = Image.new("RGB", (W, H), "#f8fafc")
+    """Quadro elétrico ilustrado em JPG com visual próximo ao exemplo da esquerda e dados do projeto."""
+    W, H = 1600, 1080
+    img = Image.new("RGB", (W, H), "#f3f4f6")
     draw = ImageDraw.Draw(img)
-    font = ImageFont.load_default()
 
-    # Cabeçalho
-    draw.rectangle([0, 0, W, 72], fill="#0f172a")
-    draw.text((32, 16), "DIAGRAMA DETALHADO DO QUADRO DE DISTRIBUICAO RESIDENCIAL (QGD)", fill="#ffffff", font=font)
-    draw.text((32, 42), f"Cliente: {cliente or 'Nao informado'} | Padrao: {padrao['tipo']} ({padrao['disjuntor']}A) | Resp.: {responsavel or 'Nao informado'}", fill="#94a3b8", font=font)
+    f_title = _carregar_fonte(24, bold=True)
+    f_sub = _carregar_fonte(15, bold=False)
+    f_sec = _carregar_fonte(16, bold=True)
+    f_sm = _carregar_fonte(13, bold=False)
+    f_sm_b = _carregar_fonte(13, bold=True)
 
-    # Entrada superior (F / N / PE)
-    draw.rectangle([280, 72, 340, 130], fill="#ea580c")
-    draw.line([(295, 72), (295, 190)], fill="#c2410c", width=6)
-    draw.line([(315, 72), (315, 190)], fill="#0284c7", width=6)
-    draw.line([(560, 72), (560, 190)], fill="#16a34a", width=6)
+    # Cabeçalho superior
+    draw.rectangle([0, 0, W, 76], fill="#0f172a")
+    draw.text((28, 14), "DIAGRAMA DETALHADO — RB SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL", fill="#ffffff", font=f_title)
+    draw.text((28, 46), f"Cliente: {cliente or 'Não informado'}  |  Padrão: {padrao['tipo']} ({padrao['disjuntor']}A)  |  Resp.: {responsavel or 'Não informado'}", fill="#94a3b8", font=f_sub)
 
-    # Caixa do QGD
-    draw.rounded_rectangle([180, 160, 760, 860], radius=16, fill="#e2e8f0", outline="#334155", width=4)
+    # Entrada superior (Fases marrom/laranja, Neutro azul, Terra verde)
+    draw.rectangle([330, 76, 405, 165], fill="#c2410c", outline="#7c2d12", width=3)
+    draw.text((312, 112), "ENTRADA", fill="#0f172a", font=f_sm_b)
+    for idx, cor in enumerate(["#9a3412", "#ea580c", "#0284c7", "#16a34a"]):
+        x_f = 344 + idx * 16
+        draw.line([(x_f, 76), (x_f, 235)], fill=cor, width=6)
 
-    # Trilhos DIN
-    draw.rectangle([220, 225, 720, 355], fill="#cbd5e1", outline="#64748b", width=2)
-    draw.rectangle([220, 505, 720, 645], fill="#cbd5e1", outline="#64748b", width=2)
+    # Caixa externa do QGD
+    draw.rounded_rectangle([190, 165, 860, 985], radius=22, fill="#dbe2ea", outline="#334155", width=5)
+    draw.rounded_rectangle([212, 187, 838, 963], radius=14, fill="#e2e8f0", outline="#64748b", width=2)
 
-    # Chave Geral e IDR
-    draw.rectangle([250, 240, 410, 340], fill="#ffffff", outline="#0f172a", width=3)
-    draw.rectangle([285, 275, 375, 305], fill="#dc2626")
-    draw.text((262, 206), f"CHAVE GERAL {padrao['disjuntor']}A", fill="#0f172a", font=font)
+    # Trilho DIN 1: Geral + IDR
+    draw.rectangle([240, 235, 810, 395], fill="#cbd5e1", outline="#475569", width=2)
+    draw.text((246, 206), f"CHAVE GERAL {padrao['disjuntor']}A ({padrao['polos_short']})", fill="#0f172a", font=f_sec)
+    draw.text((535, 206), f"IDR {protecao['idr_amperagem']}A / 30mA", fill="#0f172a", font=f_sec)
 
-    draw.rectangle([450, 240, 630, 340], fill="#ffffff", outline="#0f172a", width=3)
-    draw.rectangle([490, 265, 540, 290], fill="#facc15")
-    draw.text((462, 206), f"IDR {protecao['idr_amperagem']}A 30mA", fill="#0f172a", font=font)
+    # Disjuntor Geral (vermelho)
+    draw.rectangle([265, 255, 455, 375], fill="#f8fafc", outline="#0f172a", width=3)
+    draw.rectangle([305, 295, 415, 335], fill="#dc2626", outline="#7f1d1d", width=2)
+    draw.text((318, 306), "GERAL", fill="#ffffff", font=f_sm_b)
 
-    # Barramento de Fase
-    draw.rectangle([235, 420, 705, 448], fill="#d97706", outline="#78350f", width=2)
-    draw.text((35, 428), "BARRA FASE", fill="#78350f", font=font)
+    # IDR (amarelo/preto)
+    draw.rectangle([525, 255, 785, 375], fill="#f8fafc", outline="#0f172a", width=3)
+    draw.rectangle([565, 282, 635, 315], fill="#facc15", outline="#854d0e", width=2)
+    draw.rectangle([665, 282, 745, 345], fill="#1e293b")
+    draw.text((572, 332), "DR 30mA", fill="#0f172a", font=f_sm_b)
 
-    # Disjuntores DIN
+    # Barramento de Fase (cobre)
+    draw.rectangle([240, 445, 810, 482], fill="#d97706", outline="#78350f", width=3)
+    draw.text((26, 454), "BARRA FASE", fill="#78350f", font=f_sec)
+
+    # Trilho DIN 2: MCBs
+    draw.rectangle([240, 540, 810, 710], fill="#cbd5e1", outline="#475569", width=2)
     mostrados = circuitos[:9]
     n = max(len(mostrados), 1)
-    larg = 450 // n
+    larg_total = 540
+    larg_mcb = larg_total // n
     for i, c in enumerate(mostrados):
-        x0 = 245 + i * larg
-        cor_mcb = "#fef3c7" if c['tensao'] == 220 else "#ffffff"
-        draw.rectangle([x0, 520, x0 + larg - 8, 630], fill=cor_mcb, outline="#0f172a", width=2)
-        draw.line([(x0 + (larg - 8)//2, 448), (x0 + (larg - 8)//2, 520)], fill="#d97706", width=3)
-        draw.text((x0 + 8, 535), f"C{c['numero']}", fill="#0f172a", font=font)
-        draw.text((x0 + 8, 595), f"{c['disjuntor']}A", fill="#0f172a", font=font)
+        x0 = 255 + i * larg_mcb
+        x1 = x0 + larg_mcb - 8
+        cor_topo = "#f59e0b" if c['tensao'] == 220 else "#0284c7"
+        draw.line([(x0 + (x1 - x0)//2, 482), (x0 + (x1 - x0)//2, 555)], fill=cor_topo, width=4)
+        draw.rectangle([x0, 555, x1, 695], fill="#ffffff", outline="#0f172a", width=2)
+        draw.rectangle([x0, 555, x1, 578], fill=cor_topo)
+        draw.rectangle([x0 + 8, 615, x1 - 8, 645], fill="#1e293b")
+        draw.text((x0 + 6, 584), f"C{c['numero']}", fill="#0f172a", font=f_sm_b)
+        draw.text((x0 + 6, 662), f"{c['disjuntor']}A", fill="#0f172a", font=f_sm_b)
 
     # Barras inferiores: Neutro e Terra
-    draw.rectangle([235, 755, 445, 790], fill="#38bdf8", outline="#0369a1", width=2)
-    draw.text((285, 800), "BARRA DE NEUTRO", fill="#0369a1", font=font)
+    draw.rectangle([245, 845, 510, 892], fill="#0ea5e9", outline="#0369a1", width=3)
+    draw.text((305, 902), "BARRA DE NEUTRO (AZUL)", fill="#0369a1", font=f_sm_b)
+    draw.rectangle([545, 845, 805, 892], fill="#22c55e", outline="#15803d", width=3)
+    draw.text((595, 902), "BARRA DE TERRA (PE)", fill="#15803d", font=f_sm_b)
 
-    draw.rectangle([495, 755, 705, 790], fill="#4ade80", outline="#15803d", width=2)
-    draw.text((545, 800), "BARRA DE TERRA (PE)", fill="#15803d", font=font)
+    # Fiação interna esquemática
+    draw.line([(360, 375), (360, 445)], fill="#c2410c", width=5)
+    draw.line([(310, 695), (310, 845)], fill="#0284c7", width=4)
+    draw.line([(680, 695), (680, 845)], fill="#16a34a", width=4)
 
-    # Coluna direita: Cargas
-    draw.text((830, 175), "CARGAS E CIRCUITOS AGRUPADOS", fill="#0f172a", font=font)
+    # Coluna direita: Cargas agrupadas
+    draw.text((925, 178), "CARGAS E CIRCUITOS AGRUPADOS (CONFORME PROJETO)", fill="#0f172a", font=f_sec)
     for i, c in enumerate(circuitos[:8]):
-        y_box = 225 + i * 74
-        draw.rounded_rectangle([820, y_box, 1360, y_box + 54], radius=8, fill="#ffffff", outline="#64748b", width=2)
-        draw.line([(760, y_box + 20), (820, y_box + 20)], fill="#ea580c" if c['tensao'] == 220 else "#c2410c", width=4)
-        draw.line([(760, y_box + 34), (820, y_box + 34)], fill="#16a34a", width=4)
-        nome_c = c['nome'][:48]
-        draw.text((836, y_box + 12), f"C{c['numero']} - {nome_c}", fill="#0f172a", font=font)
-        draw.text((836, y_box + 32), f"{c['tensao']}V | {c['bitola']} mm2 | {c['disjuntor']}A ({c['polos_short']}) | {c['dr']}", fill="#475569", font=font)
+        y_box = 225 + i * 92
+        cor_f = "#ea580c" if c['tensao'] == 220 else "#0284c7"
+        draw.line([(860, y_box + 26), (925, y_box + 26)], fill=cor_f, width=5)
+        if c['tensao'] == 127:
+            draw.line([(860, y_box + 38), (925, y_box + 38)], fill="#0284c7", width=4)
+        draw.line([(860, y_box + 50), (925, y_box + 50)], fill="#16a34a", width=4)
 
-    draw.text((32, 922), "Esquema ilustrativo para apoio a montagem. Conferir sempre o Diagrama Unifilar (PDF) e a ABNT NBR 5410.", fill="#64748b", font=font)
+        draw.rounded_rectangle([925, y_box, 1560, y_box + 72], radius=10, fill="#ffffff", outline="#475569", width=2)
+        draw.rectangle([925, y_box, 942, y_box + 72], fill=cor_f)
+        nome_c = c['nome'][:52]
+        draw.text((958, y_box + 12), f"C{c['numero']} — {nome_c}", fill="#0f172a", font=f_sm_b)
+        draw.text((958, y_box + 40), f"{c['tensao']}V  |  {c['bitola']} mm²  |  {c['polos_short']} {c['disjuntor']}A  |  {c['dr']}", fill="#475569", font=f_sm)
+
+    draw.text((28, 1032), "Esquema ilustrativo para apoio à montagem. Validar sempre o Diagrama Unifilar (PDF) e a ABNT NBR 5410.", fill="#475569", font=f_sub)
 
     out = BytesIO()
-    img.save(out, format="JPEG", quality=92)
+    img.save(out, format="JPEG", quality=93)
     return out.getvalue()
 
 # --- FUNÇÕES DE ESTILIZAÇÃO AVANÇADA PARA O WORD (.DOCX) ---
@@ -445,9 +528,9 @@ def gerar_word_profissional(cliente, obra, responsavel, registro, concessionaria
     set_cell_margins(cell_h, top=180, bottom=180, left=200, right=200)
     p_h1 = cell_h.paragraphs[0]
     p_h1.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r_h1 = p_h1.add_run("MEMORIAL DESCRITIVO E LISTA DE MATERIAIS ELÉTRICOS\n")
-    r_h1.bold = True; r_h1.font.size = Pt(15); r_h1.font.color.rgb = RGBColor(255, 255, 255)
-    r_h2 = p_h1.add_run("Projeto Executivo Residencial • Conformidade Integral ABNT NBR 5410")
+    r_h1 = p_h1.add_run("RB — SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL\n")
+    r_h1.bold = True; r_h1.font.size = Pt(14); r_h1.font.color.rgb = RGBColor(255, 255, 255)
+    r_h2 = p_h1.add_run("Memorial Descritivo e Lista de Materiais • ABNT NBR 5410")
     r_h2.font.size = Pt(10); r_h2.font.color.rgb = RGBColor(56, 189, 248)
     doc.add_paragraph()
 
@@ -556,7 +639,7 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("### 💾 Backup do Projeto (.JSON)")
     json_string = json.dumps(st.session_state.comodos, indent=4)
-    st.download_button("📤 Exportar Arquivo de Projeto", data=json_string, file_name="projeto_ribeiro_eletrica.json", mime="application/json", use_container_width=True)
+    st.download_button("📤 Exportar Arquivo de Projeto", data=json_string, file_name="projeto_rb_eletrica.json", mime="application/json", use_container_width=True)
     arquivo_importado = st.file_uploader("📥 Carregar Projeto Salvo", type=["json"])
     if arquivo_importado is not None:
         try:
@@ -579,11 +662,14 @@ with st.sidebar:
 # ==============================================================================
 # 6. CABEÇALHO PRINCIPAL E DADOS DO PROJETO
 # ==============================================================================
-st.markdown("""
+st.markdown(f"""
     <div class="hero-banner">
-        <div>
-            <h1 class="hero-title">⚡ RIBEIRO ELÉTRICA <span>PRO</span></h1>
-            <p class="hero-subtitle">Dimensionamento Executivo, Memorial Descritivo e Diagrama Unifilar Automatizado</p>
+        <div class="brand-lockup">
+            {LOGO_RB_SVG}
+            <div>
+                <h1 class="hero-title">RIBEIRO<span>SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL</span></h1>
+                <p class="hero-subtitle">Dimensionamento Executivo, Memorial Descritivo e Diagrama Unifilar Automatizado</p>
+            </div>
         </div>
         <div class="nbr-badge">✔ 100% CONFORME ABNT NBR 5410</div>
     </div>
@@ -594,7 +680,7 @@ with st.expander("📋 DADOS DO CLIENTE, RESPONSÁVEL TÉCNICO E PADRÃO DE ENTR
     nome_cliente = c_cli1.text_input("Nome do Cliente / Proprietário", placeholder="Ex: João Silva")
     endereco_obra = c_cli2.text_input("Endereço Completo da Obra", placeholder="Ex: Av. Atlântica, 1050 - Conceição da Barra/ES")
     c_prof1, c_prof2, c_prof3 = st.columns([1.2, 0.8, 1.2])
-    nome_responsavel = c_prof1.text_input("Responsável Técnico", placeholder="Ex: Eng. Thiago Henrique")
+    nome_responsavel = c_prof1.text_input("Responsável Técnico", placeholder="Ex: Thiago Henrique")
     registro_tecnico = c_prof2.text_input("Registro (CREA / CFT)", placeholder="Ex: 506325")
     estado_origem = c_prof3.selectbox("Concessionária Local:", [
         "Espírito Santo (ES) - EDP ES", "São Paulo (SP) - ENEL SP", "São Paulo (SP) - CPFL Paulista",
@@ -825,7 +911,6 @@ with col_projeto:
             resumo_disjuntores[(dj_adequado, num_polos)] = resumo_disjuntores.get((dj_adequado, num_polos), 0) + 1
             resumo_cabos[circ['bitola']] += circ['distancia'] * 3.0
 
-            # Integração gemini-code-1797778427095.py
             dist = circ['distancia']
             bit = circ['bitola']
             if circ['tipo'] == "ILUM":
