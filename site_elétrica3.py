@@ -23,7 +23,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-def carregar_logo_tr_base64() -> str:
+def carregar_logo_tr_bytes() -> bytes:
     candidatos = [
         Path("assets/logo_tr.jpg"),
         Path("logo_tr.jpg"),
@@ -33,10 +33,11 @@ def carregar_logo_tr_base64() -> str:
     ]
     for p in candidatos:
         if p.exists():
-            return base64.b64encode(p.read_bytes()).decode("utf-8")
-    return ""
+            return p.read_bytes()
+    return b""
 
-LOGO_TR_B64 = carregar_logo_tr_base64()
+LOGO_TR_BYTES = carregar_logo_tr_bytes()
+LOGO_TR_B64 = base64.b64encode(LOGO_TR_BYTES).decode("utf-8") if LOGO_TR_BYTES else ""
 
 LOGO_TR_HTML = (
     f'<img src="data:image/jpeg;base64,{LOGO_TR_B64}" alt="Logo TR" '
@@ -413,28 +414,55 @@ def set_cell_margins(cell, top=100, bottom=100, left=140, right=140):
         tcMar.append(node)
     tcPr.append(tcMar)
 
-def gerar_word_profissional(cliente, obra, responsavel, registro, concessionaria, circuitos, padrao, inc_padrao, protecao, resumo_disj, resumo_cabos, cabos_por_cor):
+def gerar_word_profissional(
+    cliente, obra, responsavel, registro, concessionaria,
+    circuitos, padrao, inc_padrao, protecao, resumo_disj, resumo_cabos, cabos_por_cor,
+    logo_bytes=b""
+):
     doc = Document()
     for section in doc.sections:
-        section.top_margin = section.bottom_margin = section.left_margin = section.right_margin = Inches(0.7)
+        section.top_margin = section.bottom_margin = section.left_margin = section.right_margin = Inches(0.65)
 
     style = doc.styles['Normal']
     style.font.name = 'Calibri'
-    style.font.size = Pt(10.5)
-    style.font.color.rgb = RGBColor(30, 41, 59)
+    style.font.size = Pt(10)
+    style.font.color.rgb = RGBColor(15, 23, 42)
 
-    tbl_header = doc.add_table(rows=1, cols=1)
+    tbl_header = doc.add_table(rows=1, cols=2 if logo_bytes else 1)
     tbl_header.alignment = WD_TABLE_ALIGNMENT.CENTER
-    cell_h = tbl_header.cell(0, 0)
-    cell_h.width = Inches(7.1)
-    set_cell_background(cell_h, "071528")
-    set_cell_margins(cell_h, top=180, bottom=180, left=200, right=200)
-    p_h1 = cell_h.paragraphs[0]
-    p_h1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    tbl_header.autofit = False
+
+    if logo_bytes:
+        c_logo, c_txt = tbl_header.cell(0, 0), tbl_header.cell(0, 1)
+        c_logo.width = Inches(1.25)
+        c_txt.width = Inches(5.95)
+        set_cell_background(c_logo, "071528")
+        set_cell_background(c_txt, "071528")
+        set_cell_margins(c_logo, top=120, bottom=120, left=120, right=80)
+        set_cell_margins(c_txt, top=150, bottom=150, left=100, right=180)
+        p_img = c_logo.paragraphs[0]
+        p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_img.add_run().add_picture(BytesIO(logo_bytes), width=Inches(1.0))
+        tcPr_l = c_logo._tc.get_or_add_tcPr()
+        tcPr_l.append(parse_xml(f'<w:tcBorders {nsdecls("w")}><w:bottom w:val="single" w:sz="18" w:space="0" w:color="38BDF8"/></w:tcBorders>'))
+    else:
+        c_txt = tbl_header.cell(0, 0)
+        c_txt.width = Inches(7.2)
+        set_cell_background(c_txt, "071528")
+        set_cell_margins(c_txt, top=160, bottom=160, left=180, right=180)
+
+    tcPr_h = c_txt._tc.get_or_add_tcPr()
+    tcPr_h.append(parse_xml(f'<w:tcBorders {nsdecls("w")}><w:bottom w:val="single" w:sz="18" w:space="0" w:color="38BDF8"/></w:tcBorders>'))
+
+    p_h1 = c_txt.paragraphs[0]
+    p_h1.alignment = WD_ALIGN_PARAGRAPH.LEFT
     r_h1 = p_h1.add_run("SERVIÇOS ELÉTRICOS E AUTOMAÇÃO RESIDENCIAL\n")
-    r_h1.bold = True; r_h1.font.size = Pt(14); r_h1.font.color.rgb = RGBColor(255, 255, 255)
+    r_h1.bold = True
+    r_h1.font.size = Pt(13.5)
+    r_h1.font.color.rgb = RGBColor(248, 250, 252)
     r_h2 = p_h1.add_run("Memorial Descritivo e Lista de Materiais • ABNT NBR 5410")
-    r_h2.font.size = Pt(10); r_h2.font.color.rgb = RGBColor(56, 189, 248)
+    r_h2.font.size = Pt(10)
+    r_h2.font.color.rgb = RGBColor(56, 189, 248)
     doc.add_paragraph()
 
     tbl_info = doc.add_table(rows=2, cols=2)
@@ -445,16 +473,32 @@ def gerar_word_profissional(cliente, obra, responsavel, registro, concessionaria
     ]
     for r_idx, (k1, v1, k2, v2) in enumerate(dados_info):
         c0, c1 = tbl_info.cell(r_idx, 0), tbl_info.cell(r_idx, 1)
-        c0.width = c1.width = Inches(3.55)
+        c0.width = c1.width = Inches(3.6)
         for c, k, v in [(c0, k1, v1), (c1, k2, v2)]:
-            set_cell_background(c, "F8FAFC"); set_cell_margins(c, 90, 90, 120, 120)
+            set_cell_background(c, "F0F9FF")
+            set_cell_margins(c, 85, 85, 120, 120)
             p = c.paragraphs[0]
-            rk = p.add_run(f"{k}\n"); rk.bold = True; rk.font.size = Pt(8.5); rk.font.color.rgb = RGBColor(2, 132, 199)
-            p.add_run(v).bold = True
+            rk = p.add_run(f"{k}\n")
+            rk.bold = True
+            rk.font.size = Pt(8.5)
+            rk.font.color.rgb = RGBColor(3, 105, 161)
+            rv = p.add_run(v)
+            rv.bold = True
+            rv.font.color.rgb = RGBColor(7, 21, 40)
+
+    def estilizar_titulo(texto):
+        p = doc.add_paragraph()
+        p.paragraph_format.space_before = Pt(12)
+        p.paragraph_format.space_after = Pt(4)
+        pPr = p._p.get_or_add_pPr()
+        pPr.append(parse_xml(f'<w:pBdr {nsdecls("w")}><w:bottom w:val="single" w:sz="8" w:space="2" w:color="0284C7"/></w:pBdr>'))
+        r = p.add_run(texto)
+        r.bold = True
+        r.font.size = Pt(11.5)
+        r.font.color.rgb = RGBColor(7, 21, 40)
 
     if inc_padrao:
-        h1 = doc.add_heading("1. PADRÃO DE ENTRADA E PROTEÇÃO GERAL DO QUADRO (QGD)", level=2)
-        h1.runs[0].font.color.rgb = RGBColor(15, 23, 42)
+        estilizar_titulo("1. PADRÃO DE ENTRADA E PROTEÇÃO GERAL DO QUADRO (QGD)")
         p_pad = doc.add_paragraph()
         p_pad.add_run("Critério de Atendimento: ").bold = True; p_pad.add_run(f"{padrao['tipo']} ({padrao['motivo']})\n")
         p_pad.add_run("Demanda Máxima Diversificada: ").bold = True; p_pad.add_run(f"{padrao['demanda_kva']:.2f} kVA\n")
@@ -463,42 +507,42 @@ def gerar_word_profissional(cliente, obra, responsavel, registro, concessionaria
         p_pad.add_run("Proteção Contra Surtos (DPS): ").bold = True; p_pad.add_run(f"{protecao['qtd_dps']} unidades Classe II (45kA / 275V)\n")
         p_pad.add_run("Proteção Diferencial Residual (IDR Geral): ").bold = True; p_pad.add_run(f"1 unidade {protecao['idr_polos']} de {protecao['idr_amperagem']} A — Sensibilidade 30 mA")
 
-    h2 = doc.add_heading("2. QUADRO DE DISTRIBUIÇÃO E CIRCUITOS TERMINAIS (NBR 5410)", level=2)
-    h2.runs[0].font.color.rgb = RGBColor(15, 23, 42)
+    estilizar_titulo("2. QUADRO DE DISTRIBUIÇÃO E CIRCUITOS TERMINAIS (NBR 5410)")
     tbl_circ = doc.add_table(rows=1, cols=7)
     tbl_circ.style = 'Table Grid'
-    col_widths = [Inches(0.55), Inches(2.35), Inches(0.65), Inches(0.75), Inches(0.85), Inches(1.15), Inches(0.80)]
+    col_widths = [Inches(0.55), Inches(2.45), Inches(0.65), Inches(0.75), Inches(0.85), Inches(1.2), Inches(0.75)]
     headers_w = ["Circ.", "Descrição / Ambiente", "Tensão", "Potência", "Condutor", "Disjuntor DIN", "Proteção DR"]
     for i, title in enumerate(headers_w):
         cell = tbl_circ.rows[0].cells[i]; cell.width = col_widths[i]
-        set_cell_background(cell, "071528"); set_cell_margins(cell, 90, 90, 80, 80)
+        set_cell_background(cell, "071528"); set_cell_margins(cell, 85, 85, 75, 75)
         p = cell.paragraphs[0]; p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        r = p.add_run(title); r.bold = True; r.font.size = Pt(9); r.font.color.rgb = RGBColor(255, 255, 255)
+        r = p.add_run(title); r.bold = True; r.font.size = Pt(9); r.font.color.rgb = RGBColor(56, 189, 248)
 
     for idx, circ in enumerate(circuitos):
         row = tbl_circ.add_row()
-        bg = "F1F5F9" if idx % 2 == 1 else "FFFFFF"
-        valores = [f"C{circ['numero']}", circ['nome'], f"{circ['tensao']} V", f"{circ['potencia']:.0f} VA",
-                   f"{circ['bitola']} mm²", f"{circ['disjuntor']}A ({circ['polos_desc']})",
-                   "OBRIGATÓRIO" if "OBRIG" in circ['dr'] else "Opcional"]
+        bg = "E0F2FE" if idx % 2 == 1 else "FFFFFF"
+        valores = [
+            f"C{circ['numero']}", circ['nome'], f"{circ['tensao']} V", f"{circ['potencia']:.0f} VA",
+            f"{circ['bitola']} mm²", f"{circ['disjuntor']}A ({circ['polos_desc']})",
+            "OBRIGATÓRIO" if "OBRIG" in circ['dr'] else "Opcional"
+        ]
         for i, val in enumerate(valores):
             cell = row.cells[i]; cell.width = col_widths[i]
-            set_cell_background(cell, bg); set_cell_margins(cell, 70, 70, 80, 80)
+            set_cell_background(cell, bg); set_cell_margins(cell, 65, 65, 75, 75)
             p = cell.paragraphs[0]; p.alignment = WD_ALIGN_PARAGRAPH.LEFT if i == 1 else WD_ALIGN_PARAGRAPH.CENTER
-            r = p.add_run(val); r.font.size = Pt(9)
+            r = p.add_run(val); r.font.size = Pt(8.8)
             if i in [0, 4, 5]: r.bold = True
 
-    h3 = doc.add_heading("3. LISTA DE MATERIAIS PARA COMPRA E EXECUÇÃO EM OBRA", level=2)
-    h3.runs[0].font.color.rgb = RGBColor(15, 23, 42)
+    estilizar_titulo("3. LISTA DE MATERIAIS PARA COMPRA E EXECUÇÃO EM OBRA")
     p_nota = doc.add_paragraph("Condutores separados por cor (Fase, Neutro e Terra/PE) com +10% de margem de corte:")
-    p_nota.runs[0].italic = True; p_nota.runs[0].font.size = Pt(9.5)
+    p_nota.runs[0].italic = True; p_nota.runs[0].font.size = Pt(9.2); p_nota.runs[0].font.color.rgb = RGBColor(71, 85, 105)
 
     tbl_mat = doc.add_table(rows=1, cols=3)
     tbl_mat.style = 'Table Grid'
-    w_mat = [Inches(1.5), Inches(4.4), Inches(1.2)]
+    w_mat = [Inches(1.55), Inches(4.45), Inches(1.2)]
     for i, t in enumerate(["Categoria", "Especificação Técnica do Material", "Quantidade"]):
         c = tbl_mat.rows[0].cells[i]; c.width = w_mat[i]
-        set_cell_background(c, "0284C7"); set_cell_margins(c, 80, 80, 100, 100)
+        set_cell_background(c, "0369A1"); set_cell_margins(c, 80, 80, 100, 100)
         p = c.paragraphs[0]; p.alignment = WD_ALIGN_PARAGRAPH.CENTER if i != 1 else WD_ALIGN_PARAGRAPH.LEFT
         r = p.add_run(t); r.bold = True; r.font.size = Pt(9); r.font.color.rgb = RGBColor(255, 255, 255)
 
@@ -521,13 +565,13 @@ def gerar_word_profissional(cliente, obra, responsavel, registro, concessionaria
 
     for idx, (cat, spec, qtd) in enumerate(itens_materiais):
         row = tbl_mat.add_row()
-        bg = "F8FAFC" if idx % 2 == 1 else "FFFFFF"
+        bg = "F0F9FF" if idx % 2 == 1 else "FFFFFF"
         for i, val in enumerate([cat, spec, qtd]):
             c = row.cells[i]; c.width = w_mat[i]
             set_cell_background(c, bg); set_cell_margins(c, 65, 65, 100, 100)
             p = c.paragraphs[0]; p.alignment = WD_ALIGN_PARAGRAPH.CENTER if i != 1 else WD_ALIGN_PARAGRAPH.LEFT
             r = p.add_run(val); r.font.size = Pt(9)
-            if i == 2: r.bold = True
+            if i == 2: r.bold = True; r.font.color.rgb = RGBColor(3, 105, 161)
 
     target = BytesIO()
     doc.save(target)
@@ -815,7 +859,7 @@ with col_projeto:
             if circ['tipo'] == "ILUM":
                 cabos_por_cor[bit]["F"] += dist * (2 if num_polos == 2 else 1)
                 cabos_por_cor[bit]["N"] += dist if circ['tensao'] == 127 else 0.0
-                cabos_por_cor[bit]["T"] += dist * 0.5
+                cabos_por_cor[bit]["T"] += dist
             else:
                 cabos_por_cor[bit]["F"] += dist * (2 if num_polos == 2 else 1)
                 cabos_por_cor[bit]["N"] += dist if circ['tensao'] == 127 else 0.0
@@ -847,7 +891,11 @@ with col_projeto:
         st.markdown("---")
         c_down1, c_down2 = st.columns(2)
         dados_pdf = gerar_pdf_completo(nome_cliente, endereco_obra, nome_responsavel, registro_tecnico, estado_origem, circuitos, padrao, inclui_padrao_entrada, config_protecao)
-        dados_word = gerar_word_profissional(nome_cliente, endereco_obra, nome_responsavel, registro_tecnico, estado_origem, circuitos, padrao, inclui_padrao_entrada, config_protecao, resumo_disjuntores, resumo_cabos, cabos_por_cor)
+        dados_word = gerar_word_profissional(
+            nome_cliente, endereco_obra, nome_responsavel, registro_tecnico, estado_origem,
+            circuitos, padrao, inclui_padrao_entrada, config_protecao, resumo_disjuntores,
+            resumo_cabos, cabos_por_cor, logo_bytes=LOGO_TR_BYTES
+        )
 
         c_down1.download_button("📄 LAUDO TÉCNICO (PDF)", data=dados_pdf, file_name="laudo_tecnico_tr.pdf", mime="application/pdf", type="primary", use_container_width=True)
         c_down2.download_button("📝 MEMORIAL DESCRITIVO (WORD)", data=dados_word, file_name="memorial_eletrico_tr.docx", mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document", use_container_width=True)
